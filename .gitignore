@@ -1,0 +1,11 @@
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/package.json
+!/package-lock.json
+!/test.cjs
+!/build.cjs
+!/desktop.cjs
+!/verify.cjs
+!/pro.js

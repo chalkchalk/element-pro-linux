@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@electron/asar": "^4.3.4",
+    "dompurify": "^3.5.1",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "katex": "^0.19.1",
+    "markdown-it": "^15.1.0"
+  },
+  "name": "element-pro",
+  "private": true,
+  "scripts": {
+    "build": "node verify.cjs && node build.cjs && node desktop.cjs",
+    "test": "node test.cjs"
+  }
+}
