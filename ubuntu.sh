@@ -9,8 +9,8 @@ build)
   cd .linux
   if [[ ! -e node_modules ]];then ln -s ../node_modules;fi
   for archive in app.asar webapp.asar;do ln -sfn "/opt/Element/resources/$archive" "$archive";done
-  node verify.cjs --ubuntu
-  node build.cjs --ubuntu
+  node verify.cjs
+  node build.cjs
   node desktop.cjs
   node test.cjs
   mkdir -p stage
