@@ -5,7 +5,7 @@ dest="$HOME/.local/opt/element-pro"
 case "${1:-build}" in
 build)
   mkdir -p .linux
-  cp build.cjs desktop.cjs test.cjs verify.cjs microphone.js pro.js .linux/
+  cp room-windows.js room-main.mjs room-preload.cjs build.cjs desktop.cjs test.cjs verify.cjs microphone.js pro.js .linux/
   cd .linux
   if [[ ! -e node_modules ]];then ln -s ../node_modules;fi
   for archive in app.asar webapp.asar;do ln -sfn "/opt/Element/resources/$archive" "$archive";done

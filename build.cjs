@@ -12,10 +12,52 @@ function add(path,data){
 function patch(path,from,to){
  let s=as.extractFile('webapp.asar',path).toString()
  if(s.split(from).length!==2)throw Error(path)
- add(path,s.replace(from,()=>to))
+ add(path,windowsPatch(path.split("/").pop(),s.replace(from,()=>to)))
+}
+// Pinned webpack entry points: fail closed when an upstream anchor changes.
+function windowsPatch(name,text) {
+  function replace(marker,code) {
+    if (text.split(marker).length!==2) throw Error("Room anchor: "+marker)
+    text=text.replace(marker,()=>code)
+  }
+  if(name==='init.js'){
+    replace('C.getOrCreateRoot().render(n)}}}', 'C.getOrCreateRoot().render(window.roomWindows.modal(e,n))}}}')
+    replace('onClick:e.onOpenRoom,onFocus:e=>','onClick:ev=>window.roomWindows.click(ev,p.id,e.onOpenRoom),onFocus:e=>')
+    replace('t.canCopyRoomLink&&(0,Tc.jsx)(g.D,{Icon:PA,',
+      'window.roomDesktop&&!t.notification?.invited&&(0,Tc.jsx)(g.D,{Icon:PA,label:window.roomWindows.label(),onSelect:()=>window.roomWindows.open(t.id),onClick:e=>e.stopPropagation(),hideChevron:!0}),t.canCopyRoomLink&&(0,Tc.jsx)(g.D,{Icon:PA,')
+  }
+  if(name==='element-web-app.js'){
+    // Store pop-out drafts separately even if the same room is selected in the main pane.
+    for (const prefix of ['tf','Cf']) {
+      const anchor='get editorStateKey(){var e;let t='+prefix+'+this.props.room.roomId;'
+      replace(anchor,anchor+'if(this.context?.roomViewStore?.lockedToRoomId)t="pro-window:"+t;')
+    }
+    replace('s.createElement(bb,null),s.createElement(zu,null),r)}}','s.createElement(bb,null),s.createElement(zu,null),r,window.roomWindows.host(s,qS,this._matrixClient))}}')
+    replace('if(this.context.client)switch(e.action){case"message_sent":',
+      'if(["post_sticker_message","picture_snapshot","reply_to_event",G.r.EditEvent,G.r.ComposerInsert,G.r.FocusAComposer,"scroll_to_bottom",G.r.FocusMessageSearch].includes(e.action)&&!window.roomWindows.accepts(this.props.roomId))return;if(this.context.client)switch(e.action){case"message_sent":')
+    replace('if(!this.props.disabled)switch(e.action){case"reply_to_event":','if(!this.props.disabled&&window.roomWindows.accepts(this.context.roomViewStore?.lockedToRoomId))switch(e.action){case"reply_to_event":')
+    replace('switch(e.action){case"reply_to_event":e.context===','if(!window.roomWindows.accepts(this.context.roomViewStore?.lockedToRoomId))return;switch(e.action){case"reply_to_event":e.context===')
+  }
+  if(name==='6312.js'){
+    replace('onDispatch(e){if(!this.lockedToRoomId||','onDispatch(e){if(this.lockedToRoomId&&([S.r.ViewHomePage,"view_welcome_page"].includes(e.action)||e.action===S.r.ViewRoom&&!e.room_id))return;if(!this.lockedToRoomId||')
+    replace('case"reply_to_event":if(k.Ae.Thread!==e.context)','case"reply_to_event":if(window.roomWindows.accepts(this.lockedToRoomId)&&k.Ae.Thread!==e.context)')
+    replace('this.initialFocus=document.activeElement}componentDidMount(){f.Ay.on(f.XM.Opened', 'this.initialFocus=window.roomWindows.doc().activeElement}componentDidMount(){f.Ay.on(f.XM.Opened')
+    replace('let e=document.getElementById(I);return e||(e=document.createElement("div"),e.id=I,document.body.appendChild(e)),e',
+      'const doc=window.roomWindows.doc();let e=doc.getElementById(I);return e||(e=doc.createElement("div"),e.id=I,doc.body.appendChild(e)),e')
+    replace('removeRoomViewStore(e){this.stores.delete(e)','removeRoomViewStore(e){const store=this.stores.get(e);if(store)store.dis.unregister(store.dispatchToken);this.stores.delete(e)')
+    text=text.replaceAll('document.getSelection()', 'window.roomWindows.doc().getSelection()')
+      .replaceAll('document.createRange()', 'window.roomWindows.doc().createRange()')
+      .replaceAll(/document\.(add|remove)EventListener\("selectionchange",this.onSelectionChange\)/g,
+        '(this.editorRef.current?.ownerDocument||window.roomWindows.doc()).$1EventListener("selectionchange",this.onSelectionChange)')
+  }
+  return text
+}
+for(const name of ['init.js','element-web-app.js']) {
+  const file='bundles/7fef2be0ae8530458db3/'+name
+  add(file,windowsPatch(name,as.extractFile('webapp.asar',file).toString()))
 }
 es.buildSync({entryPoints:['pro.js','node_modules/katex/dist/katex.min.css'],bundle:true,minify:true,outdir:'dist',outbase:'.',loader:{'.woff2':'dataurl','.woff':'dataurl','.ttf':'dataurl'}})
-add('pro.js',fs.readFileSync('dist/pro.js'))
+add('pro.js',fs.readFileSync('dist/pro.js','utf8')+'\n'+fs.readFileSync('room-windows.js','utf8'))
 add('pro.css',fs.readFileSync('dist/node_modules/katex/dist/katex.min.css')+' .mx_EventTile_body .katex-display{overflow-x:auto;padding:4px 0}')
 patch('index.html','<title>Element</title>','<title>Element Pro</title><link rel="stylesheet" href="pro.css"><script src="pro.js"></script>')
 patch('bundles/7fef2be0ae8530458db3/6312.js','let c,d=s.safeBody;return s.bodyHasEmoji','let c,d=s.safeBody;d=window.proMath(d,s.strippedBody);if(d!==s.safeBody)s.safeBody=d;return s.bodyHasEmoji')

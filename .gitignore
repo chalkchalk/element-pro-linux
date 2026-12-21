@@ -12,3 +12,7 @@
 !/ubuntu.sh
 
 !/microphone.js
+!/room-main.mjs
+!/room-preload.cjs
+!/room-windows.js
+!/room-test.cjs
