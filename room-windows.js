@@ -50,6 +50,27 @@
         for(const node of [document.body,document.documentElement]) item.observer.observe(node,{attributes:true})
         const css = d.createElement('style')
         css.textContent='html,body{margin:0;height:100%;overflow:hidden}#matrixchat{display:flex;flex-direction:column;height:100%;width:100%}#pro-room{display:flex;min-height:0;flex:1}#pro-room>.mx_RoomView{flex:1;min-width:0}#pro-pin{position:absolute;right:12px;top:62px;z-index:25;border-radius:16px;padding:5px 11px;border:1px solid #8886;background:var(--cpd-color-bg-canvas-default,#fff);color:var(--cpd-color-text-primary,#222);cursor:pointer}#pro-pin[aria-pressed=true]{background:#087f62;color:white}'
+        // Empty contenteditable lines can collapse in a secondary document.
+        // Preserve Element's own localized placeholder, including encryption warnings.
+        css.textContent += `
+            #pro-room .mx_SendMessageComposer .mx_BasicMessageComposer_input {
+                min-height: 1lh;
+                padding: 9px 12px;
+                border-radius: 12px;
+                background-color: color-mix(in srgb, currentColor 5%, transparent);
+                box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
+            }
+            #pro-room .mx_SendMessageComposer .mx_BasicMessageComposer_input:focus {
+                box-shadow: inset 0 0 0 2px var(--cpd-color-border-interactive-primary, #159974);
+            }
+            #pro-room .mx_SendMessageComposer .mx_BasicMessageComposer_inputEmpty > :first-child {
+                min-height: 1lh;
+            }
+            #pro-room .mx_SendMessageComposer .mx_BasicMessageComposer_inputEmpty > :first-child::before {
+                height: 1lh;
+                vertical-align: top;
+            }
+        `
         d.head.append(css)
         d.title=room.name+' — Element Pro'
         const container = d.createElement('div')

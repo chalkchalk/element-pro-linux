@@ -102,6 +102,17 @@ console.log(await run(`[...document.querySelectorAll('[role=menuitem]')].map(i=>
 console.log(await run(`(()=>{const el=Array.from(document.querySelectorAll('[role=menuitem]')).find(i=>i.innerText.includes('Open in new window'));el?.click();return Boolean(el)})()`))
 await wait(680)
 assert.deepEqual(await run("wins.map(w=>w.document.title)"),['Alpha — Element Pro','Bravo — Element Pro'])
+async function checkPlaceholder(){
+    const visible=await run(`wins.filter(w=>!w.closed).map(w=>{
+        const input=w.document.querySelector('.mx_SendMessageComposer [contenteditable=true]')
+        const hint=w.getComputedStyle(input.firstElementChild,'::before')
+        const line=parseFloat(w.getComputedStyle(input).lineHeight)
+        return input.offsetHeight >= line && parseFloat(hint.height)>=line &&
+            hint.content.includes(input.getAttribute('aria-label')) && input.scrollHeight<=input.clientHeight+1
+    })`)
+    assert.deepEqual(visible,[true,true])
+}
+await checkPlaceholder()
 const talk=async (title,body)=>{
  const page=(await pages()).find(p=>p.title.startsWith(title))
  const socket=new WebSocket(page.webSocketDebuggerUrl)
@@ -120,6 +131,7 @@ const talk=async (title,body)=>{
 }
 await talk('Alpha','red-001')
 await talk('Bravo','blue-002')
+await checkPlaceholder()
 
 assert.deepEqual(await run('sent'),[['!one:example.test','red-001'],['!two:example.test','blue-002']])
 assert.deepEqual(await run("wins.map(w=>w.document.body.innerText.match(/Ack [a-z]+-[0-9]+/g))"),[['Ack red-001'],['Ack blue-002']])
