@@ -78,17 +78,38 @@ function watchCallExit() {
     const message = event.data
     if (message?.api !== 'fromWidget' || !['im.vector.hangup', 'io.element.close'].includes(message.action)) return
     const frame = callFrames().find(item => item.contentWindow === event.source)
-    if (!frame) return
+    if (frame) scheduleCleanup(frame)
+  })
+
+  // A crashed widget never posts a close message.
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.removedNodes) {
+        if (node.nodeType !== 1) continue
+        const frames = node.tagName === 'IFRAME' ? [node] : node.querySelectorAll('iframe')
+        for (const frame of frames) {
+          if (frame.src.startsWith('vector://vector/webapp/widgets/element-call/')) scheduleCleanup(frame)
+        }
+      }
+    }
+  })
+  observer.observe(document, {childList:true, subtree:true})
+
+  function scheduleCleanup(frame) {
     const url = new URL(frame.src)
     const hash = new URLSearchParams(url.hash.slice(1).replace(/^.*?\?/, ''))
     const roomId = url.searchParams.get('roomId') || hash.get('roomId')
+    if (roomId) cleanupRoom(roomId)
+  }
+
+  function cleanupRoom(roomId, before = Infinity) {
     const client = window.mxMatrixClientPeg?.get()
     const room = roomId && client?.getRoom(roomId)
     if (!room) return
     for (const member of room.currentState.getStateEvents(type)) {
       const data = member.getContent()
       const id = member.getId()
-      if (!id || pending.has(id) || member.getSender() !== client.getUserId() ||
+      if (!id || (before !== Infinity && !(member.getTs() < before)) || pending.has(id) || member.getSender() !== client.getUserId() ||
           !data.device_id || data.device_id !== client.getDeviceId() || data.application !== 'm.call') continue
       pending.add(id)
       setTimeout(async () => {
@@ -103,6 +124,19 @@ function watchCallExit() {
         }
       }, 3500)
     }
-  })
+  }
+
+  // Recover only this desktop device's pre-launch memberships after a full restart.
+  if (location.protocol === 'vector:') {
+    const launched = performance.timeOrigin
+    let attempts = 0
+    const check = setInterval(() => {
+      const client = window.mxMatrixClientPeg?.get()
+      if (++attempts >= 60) clearInterval(check)
+      if (client?.getSyncState() !== 'SYNCING' || callFrames().length) return
+      clearInterval(check)
+      for (const room of client.getRooms()) cleanupRoom(room.roomId, launched)
+    }, 1000)
+  }
 }
 watchCallExit()
