@@ -67,3 +67,42 @@ window.proMath=(html,raw)=>{
  }catch{return html}
 }
 document.title='Element Pro'
+
+// A widget can close before its delayed leave reaches the homeserver.
+function watchCallExit() {
+  const type = 'org.matrix.msc3401.call.member'
+  const callFrames = () => Array.from(document.querySelectorAll('iframe')).filter(frame =>
+    frame.src.startsWith('vector://vector/webapp/widgets/element-call/'))
+  const pending = new Set()
+  window.addEventListener('message', event => {
+    const message = event.data
+    if (message?.api !== 'fromWidget' || !['im.vector.hangup', 'io.element.close'].includes(message.action)) return
+    const frame = callFrames().find(item => item.contentWindow === event.source)
+    if (!frame) return
+    const url = new URL(frame.src)
+    const hash = new URLSearchParams(url.hash.slice(1).replace(/^.*?\?/, ''))
+    const roomId = url.searchParams.get('roomId') || hash.get('roomId')
+    const client = window.mxMatrixClientPeg?.get()
+    const room = roomId && client?.getRoom(roomId)
+    if (!room) return
+    for (const member of room.currentState.getStateEvents(type)) {
+      const data = member.getContent()
+      const id = member.getId()
+      if (!id || pending.has(id) || member.getSender() !== client.getUserId() ||
+          !data.device_id || data.device_id !== client.getDeviceId() || data.application !== 'm.call') continue
+      pending.add(id)
+      setTimeout(async () => {
+        pending.delete(id)
+        if (callFrames().length || window.mxMatrixClientPeg?.get() !== client) return
+        const key = member.getStateKey()
+        if (room.currentState.getStateEvents(type, key)?.getId() !== id) return
+        try {
+          await client.sendStateEvent(roomId, type, {}, key)
+        } catch {
+          console.warn('Element Pro could not clear the expired call membership')
+        }
+      }, 3500)
+    }
+  })
+}
+watchCallExit()
