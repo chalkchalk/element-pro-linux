@@ -48,3 +48,61 @@ async function checkCallCleanup() {
   console.log('call cleanup passed')
 }
 checkCallCleanup().catch(error=>{console.error(error);process.exitCode=1})
+
+// Exercise the exact meter script included in the embedded call bundle.
+{
+  const win = new (require('jsdom').JSDOM)('<body></body>', {runScripts:'outside-only'}).window
+  let tick, ended, selected, now = 0, amplitude = .1, connected
+  win.setInterval = fn => { tick = fn; return 1 }
+  win.performance.now = () => now
+  win.MediaStream = class { constructor([track]) { this.track = track } }
+  win.AudioContext = class {
+    state = 'running'
+    resume() { return Promise.resolve() }
+    close() { return Promise.resolve() }
+    createMediaStreamSource(stream) {
+      connected = stream.track
+      return { connect(){}, disconnect(){} }
+    }
+    createAnalyser() {
+      return {disconnect(){},getFloatTimeDomainData(buffer){buffer.fill(amplitude)}}
+    }
+  }
+  const meter = win.eval(require('fs').readFileSync('microphone.js','utf8')+';proMic')
+  const input = {
+    available$:{value:new Map([['a',{name:'USB'}],['b',{name:'Line'}]])},
+    selected$:{value:{id:'a'}},
+    select(id){selected=id;this.selected$.value={id}}
+  }
+  const makeTrack = deviceId => ({kind:'audio',mediaStreamTrack:{enabled:true,readyState:'live',getSettings:()=>({deviceId})}})
+  const preview = makeTrack('a')
+  const leave = meter.lobby({audioInput:input},[preview],true)
+  tick()
+  const panel = win.document.querySelector('#pro-microphone')
+  const select = panel.querySelector('select')
+  const status = () => panel.querySelector('small').textContent
+  assert.equal(select.length,2)
+  assert.equal(connected,preview.mediaStreamTrack)
+  select.value='b'
+  select.onchange()
+  tick()
+  assert.equal(selected,'b')
+  assert.equal(status(),'设备未切换')
+  const pub={track:makeTrack('b'),isMuted:false}
+  meter.call({onEnd(fn){ended=fn}}, {audioInput:input}, {localParticipant:{getTrackPublication:()=>pub}})
+  leave()
+  tick()
+  assert.equal(connected,pub.track.mediaStreamTrack)
+  assert.equal(status(),'输入音量')
+  amplitude=0
+  now=5500
+  tick()
+  assert.equal(status(),'未检测到声音')
+  pub.isMuted=true
+  tick()
+  assert.equal(status(),'已静音')
+  ended()
+  assert.equal(panel.hidden,true)
+  win.close()
+  console.log('mic preview, switch, live track, silence, mute and cleanup passed')
+}

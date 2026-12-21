@@ -19,6 +19,17 @@ add('pro.js',fs.readFileSync('dist/pro.js'))
 add('pro.css',fs.readFileSync('dist/node_modules/katex/dist/katex.min.css')+' .mx_EventTile_body .katex-display{overflow-x:auto;padding:4px 0}')
 patch('index.html','<title>Element</title>','<title>Element Pro</title><link rel="stylesheet" href="pro.css"><script src="pro.js"></script>')
 patch('bundles/7fef2be0ae8530458db3/6312.js','let c,d=s.safeBody;return s.bodyHasEmoji','let c,d=s.safeBody;d=window.proMath(d,s.strippedBody);if(d!==s.safeBody)s.safeBody=d;return s.bodyHasEmoji')
+// Keep call hooks pinned to the verified upstream archive.
+const widget = 'widgets/element-call/assets/index-Bz16m3ir.js'
+let call = as.extractFile('webapp.asar', widget).toString()
+function hook(marker, replacement) {
+  if (call.split(marker).length !== 2) throw Error('Unexpected Element Call version: '+marker)
+  call = call.replace(marker, () => replacement)
+}
+hook('let ce=vPe(oe,se),le;', 'let ce=vPe(oe,se),le;I.useEffect(()=>proMic.lobby(j,ce,m),[j,ce,m]);')
+hook('observeMediaDevices(e,t,n){let r=this.connection.livekitRoom,',
+  'observeMediaDevices(e,t,n){proMic.call(e,t,this.connection.livekitRoom);let r=this.connection.livekitRoom,')
+add(widget, fs.readFileSync('microphone.js','utf8')+';\n'+call)
 let config=JSON.parse(as.extractFile('webapp.asar','config.json'))
 config.brand='Element Pro';config.update_base_url=null;config.show_labs_settings=true;config.features={...config.features,feature_latex_maths:true}
 add('config.json',JSON.stringify(config))
