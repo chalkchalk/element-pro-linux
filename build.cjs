@@ -26,6 +26,10 @@ function hook(marker, replacement) {
   if (call.split(marker).length !== 2) throw Error('Unexpected Element Call version: '+marker)
   call = call.replace(marker, () => replacement)
 }
+// Session membership in the pinned SDK publishes userId:deviceId. Use the
+// same ID in the encrypted media notifications. Sticky events own a fresh ID.
+hook('w={userId:d,deviceId:f,memberId:aRe()},T=a.localTransport',
+  'w={userId:d,deviceId:f,memberId:x===rA.Matrix_2_0?aRe():d+":"+f},T=a.localTransport')
 hook('let ce=vPe(oe,se),le;', 'let ce=vPe(oe,se),le;I.useEffect(()=>proMic.lobby(j,ce,m),[j,ce,m]);')
 hook('observeMediaDevices(e,t,n){let r=this.connection.livekitRoom,',
   'observeMediaDevices(e,t,n){proMic.call(e,t,this.connection.livekitRoom);let r=this.connection.livekitRoom,')
