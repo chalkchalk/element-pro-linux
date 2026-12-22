@@ -135,6 +135,7 @@
     window.addEventListener('pagehide',closeAll)
     window.roomWindows={
         host(react,view,session) {
+            window.proPersona.bind(session)
             if(!window.roomDesktop)return null
             if(!createPortal) self.webpackChunkelement_web.push([['element-pro-portals'],{},r=>{
                 createPortal=r('../../node_modules/.pnpm/react-dom@19.3.0_react@19.3.0/node_modules/react-dom/index.js').createPortal

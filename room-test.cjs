@@ -31,7 +31,7 @@ ws.close()
 
 async function exercise({run,wait,pages,cmd}){
  console.log(await run('('+async function demo(){
- const me='@demo:example.test', peer='@bot:example.test'
+ const me='@demo:example.test', peer='@agent:example.test'
  window.logs=[];for(let k of ["error","warn"])console[k]=(...a)=>logs.push(a.map(String).join(" ").slice(0,145));window.sent=[];window.err=[];window.mockPaths=[]
  const orig=window.fetch
  let pub={},changed=false;let n=0, seq=0, echo={}
@@ -102,15 +102,23 @@ console.log(await run(`[...document.querySelectorAll('[role=menuitem]')].map(i=>
 console.log(await run(`(()=>{const el=Array.from(document.querySelectorAll('[role=menuitem]')).find(i=>i.innerText.includes('Open in new window'));el?.click();return Boolean(el)})()`))
 await wait(680)
 assert.deepEqual(await run("wins.map(w=>w.document.title)"),['Alpha — Element Pro','Bravo — Element Pro'])
+assert.deepEqual(await run("wins.map(w=>w.document.querySelector('[data-testid=event-tile-slot-avatar]')?.textContent)"),['A','B'])
+assert.deepEqual(await run("wins.map(w=>w.document.querySelector('.mx_DisambiguatedProfile_displayName')?.textContent)"),['Alpha','Bravo'])
 async function checkPlaceholder(){
-    const visible=await run(`wins.filter(w=>!w.closed).map(w=>{
-        const input=w.document.querySelector('.mx_SendMessageComposer [contenteditable=true]')
-        const hint=w.getComputedStyle(input.firstElementChild,'::before')
-        const line=parseFloat(w.getComputedStyle(input).lineHeight)
-        return input.offsetHeight >= line && parseFloat(hint.height)>=line &&
-            hint.content.includes(input.getAttribute('aria-label')) && input.scrollHeight<=input.clientHeight+1
-    })`)
-    assert.deepEqual(visible,[true,true])
+    for(let attempt=0;attempt<10;attempt++){
+        const visible=await run(`wins.filter(w=>!w.closed).map(w=>{
+            const input=w.document.querySelector('.mx_SendMessageComposer [contenteditable=true]')
+            const hint=w.getComputedStyle(input.firstElementChild,'::before')
+            const line=parseFloat(w.getComputedStyle(input).lineHeight)
+            return input.offsetHeight >= line && parseFloat(hint.height)>=line &&
+                hint.content.includes(input.getAttribute('aria-label')) && input.scrollHeight<=input.clientHeight+1
+        })`)
+        if(visible.every(Boolean)||attempt===9){
+            assert.deepEqual(visible,[true,true])
+            return
+        }
+        await wait(100)
+    }
 }
 await checkPlaceholder()
 const talk=async (title,body)=>{
@@ -126,7 +134,7 @@ const talk=async (title,body)=>{
  await wait(160)
  assert.equal(await run(`wins.find(w=>!w.closed&&w.document.title.startsWith('${title}')).document.querySelector('[contenteditable=true]').innerText`),body)
  if(!body.startsWith('draft'))for(let type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13})
- await wait(650)
+ await wait(850)
  socket.close()
 }
 await talk('Alpha','red-001')
@@ -155,5 +163,6 @@ await run("rows().find(e=>e.innerText.includes('Bravo')).click();true")
 await wait(600)
 assert.equal(await run("document.querySelector('.mx_RoomView').innerText.includes('Bravo')"),true)
 assert.equal(await run("wins[2].document.body.innerText.includes('Hello Alpha')"),true)
+assert.equal(await run("document.querySelector('.mx_RoomView .mx_DisambiguatedProfile_displayName')?.textContent"),'Bravo')
 console.log('PASS: two rooms, reuse, menu, independent send and echo, pin, upload, close, draft and main navigation')
 }

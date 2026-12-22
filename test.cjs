@@ -106,3 +106,27 @@ checkCallCleanup().catch(error=>{console.error(error);process.exitCode=1})
   win.close()
   console.log('mic preview, switch, live track, silence, mute and cleanup passed')
 }
+
+function checkRoomPersona(){
+ const store=new Map()
+ const window={localStorage:{getItem:key=>store.get(key)??null}}
+ require('node:vm').runInNewContext(require('fs').readFileSync('persona.js','utf8'),{window})
+ const {member}=window.proPersona
+ const room={roomId:'!r:x',name:'🟢 💬 Echo （GPT-5.4-mini）',client:{getUserId:()=>'@agent-self:x'},getMxcAvatarUrl:()=> 'mxc://x/room'}
+ const m={roomId:room.roomId,userId:'@AGENT:x',name:'Bot',getMxcAvatarUrl:()=> 'mxc://x/bot'}
+ const view=member(m,room)
+ assert.equal(view.name,'Echo')
+ assert.equal(view.getMxcAvatarUrl(),'mxc://x/room')
+ assert.equal(view.userId,m.userId)
+ assert.equal(m.getMxcAvatarUrl(),'mxc://x/bot')
+ assert.equal(m.name,'Bot')
+ assert.equal(member({...m,userId:'@agent-self:x'},room).name,'Bot')
+ assert.equal(member({...m,userId:'@test:agent'},room).name,'Bot')
+ assert.equal(member(m,{...room,getMxcAvatarUrl:()=>null}).getMxcAvatarUrl(),null)
+ for(const [rules,enabled,expected] of [['@ag?nt:*',true,room.name],['bo*',true,room.name],['agent',false,'Bot'],['',true,'Bot']]){
+   store.set('elementPro.roomPersona.v1',JSON.stringify({rules,enabled,simplify:false}))
+   assert.equal(member(m,room).name,expected)
+ }
+ console.log('room persona passed')
+}
+checkRoomPersona()
