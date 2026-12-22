@@ -1,7 +1,7 @@
 // The existing React tree owns all portals and is the only Matrix session.
 ;(() => {
     const modalOwners = new WeakMap(), byId = new Map(), listeners = new Set()
-    let version = 0, client, React, View, Boundary, createPortal, active, timer
+    let version = 0, client, React, View, Boundary, createPortal, active
     const change = () => { version++; for (const fn of listeners) fn() }
     const snapshot = () => version
     const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn) }
@@ -17,7 +17,6 @@
         change()
     }
     function closeAll() {
-        clearTimeout(timer)
         for (const item of byId.values()) { native(item,'close'); release(item) }
     }
     function mount(item, room) {
@@ -47,7 +46,7 @@
         sync()
         item.observer = new MutationObserver(sync)
         item.observer.observe(document.head,{childList:true,subtree:true,characterData:true,attributes:true})
-        for(const node of [document.body,document.documentElement]) item.observer.observe(node,{attributes:true})
+        for(const node of [document.body,document.documentElement]) item.observer.observe(node,{attributeFilter:['class','style','lang','dir','data-theme','data-compound-theme']})
         const css = d.createElement('style')
         css.textContent='html,body{margin:0;height:100%;overflow:hidden}#matrixchat{display:flex;flex-direction:column;height:100%;width:100%}#pro-room{display:flex;min-height:0;flex:1}#pro-room>.mx_RoomView{flex:1;min-width:0}#pro-pin{position:absolute;right:12px;top:62px;z-index:25;border-radius:16px;padding:5px 11px;border:1px solid #8886;background:var(--cpd-color-bg-canvas-default,#fff);color:var(--cpd-color-text-primary,#222);cursor:pointer}#pro-pin[aria-pressed=true]{background:#087f62;color:white}'
         // Empty contenteditable lines can collapse in a secondary document.
@@ -102,7 +101,6 @@
         change()
     }
     async function open(id) {
-        clearTimeout(timer)
         const room=client?.getRoom(id)
         if(!room || room.getMyMembership()!=='join' || room.isSpaceRoom())return
         const session=client
@@ -160,10 +158,10 @@
         open,
         label:()=>zh()?'在独立窗口打开':'Open in new window',
         click(ev,id,normal) {
-            if(!window.roomDesktop || !ev.detail || !client?.getRoom(id) || client.getRoom(id).getMyMembership()!=='join')return normal()
-            clearTimeout(timer)
-            if(ev.detail===1) timer=setTimeout(normal,255)
-            else if(ev.detail===2) void open(id)
+            // First click navigates now. A second click opens the same room separately.
+            if(ev.detail===2 && window.roomDesktop && client?.getRoom(id)?.getMyMembership()==='join'){
+                void open(id)
+            } else if(ev.detail<=1 || !ev.detail) normal()
         },
         accepts(id){return (active?.id||null)===(id||null)},
         doc(){return active?.win.document||document}

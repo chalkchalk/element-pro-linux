@@ -46,9 +46,15 @@ md.inline.ruler.before('text','protectedMath',(s,silent)=>{
  return true
 })
 md.renderer.rules.formula=(ts,i)=>'<span data-pro-index="'+ts[i].content+'"></span>'
+// Bound retained output and drop it when the account session changes.
+const mathCache=new Map()
+let mathSize=0, mathSession
 window.proMath=(html,raw)=>{
  try{
  if(!raw||raw.length>70000||!/\$|\\[([]/.test(raw)||html?.includes('data-mx-maths'))return html
+ const session=window.mxMatrixClientPeg?.get()?.getUserId?.()
+ if(session!==mathSession){mathCache.clear();mathSize=0;mathSession=session}
+ if(mathCache.has(raw))return mathCache.get(raw)
  const env={list:[],tag:"!EP"+crypto.randomUUID()+"!"},str=md.render(protect(raw,env),env)
  if(!env.list.length||env.list.length>100)return html
  if(str.includes(env.tag))return html
@@ -63,7 +69,19 @@ window.proMath=(html,raw)=>{
  count++
  }catch{span.textContent=t.markup+t.content+pairs[t.markup]}
  }
- return count?box.innerHTML:html
+ if(!count)return html
+ const output=box.innerHTML
+ const size=raw.length+output.length
+ if(size<=128000){
+  while(mathCache.size>=64 || mathSize+size>1000000){
+   const first=mathCache.keys().next().value
+   mathSize-=first.length+mathCache.get(first).length
+   mathCache.delete(first)
+  }
+  mathCache.set(raw,output)
+  mathSize+=size
+ }
+ return output
  }catch{return html}
 }
 document.title='Element Pro'
@@ -76,24 +94,32 @@ function watchCallExit() {
   const pending = new Set()
   window.addEventListener('message', event => {
     const message = event.data
-    if (message?.api !== 'fromWidget' || !['im.vector.hangup', 'io.element.close'].includes(message.action)) return
+    if (message?.api !== 'fromWidget') return
     const frame = callFrames().find(item => item.contentWindow === event.source)
-    if (frame) scheduleCleanup(frame)
+    if (!frame) return
+    if (!watched.has(frame)) watch(frame)
+    if (['im.vector.hangup', 'io.element.close'].includes(message.action)) scheduleCleanup(frame)
   })
 
-  // A crashed widget never posts a close message.
-  const observer = new MutationObserver(records => {
-    for (const record of records) {
-      for (const node of record.removedNodes) {
-        if (node.nodeType !== 1) continue
-        const frames = node.tagName === 'IFRAME' ? [node] : node.querySelectorAll('iframe')
-        for (const frame of frames) {
-          if (frame.src.startsWith('vector://vector/webapp/widgets/element-call/')) scheduleCleanup(frame)
-        }
-      }
+  // Observe direct children along the widget path only while a call exists.
+  const watched = new WeakMap()
+  function watch(frame) {
+    if (frame?.tagName !== 'IFRAME' || !frame.src.startsWith('vector://vector/webapp/widgets/element-call/')) return
+    watched.get(frame)?.disconnect()
+    const observer = new MutationObserver(() => {
+      observer.disconnect()
+      if (frame.isConnected) track()
+      else { watched.delete(frame); scheduleCleanup(frame) }
+    })
+    function track() {
+      for (let parent=frame.parentNode;parent;parent=parent.parentNode)
+        observer.observe(parent,{childList:true})
     }
-  })
-  observer.observe(document, {childList:true, subtree:true})
+    watched.set(frame,observer)
+    track()
+  }
+  document.addEventListener('load', event=>watch(event.target), true)
+  callFrames().forEach(watch)
 
   function scheduleCleanup(frame) {
     const url = new URL(frame.src)

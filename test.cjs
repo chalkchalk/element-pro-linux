@@ -12,6 +12,10 @@ for(const [s,n] of samples){
  assert.equal(w.document.querySelectorAll('.katex-html').length,n,s)
 }
 
+const cached=w.proMath('', '$x^2$')
+assert.equal(w.proMath('', '$x^2$'),cached)
+assert.equal(w.proMath('data-mx-maths', '$x^2$'),'data-mx-maths')
+
 async function checkCallCleanup() {
   const jobs = [], cleared = []
   const frame = w.document.createElement('iframe')
@@ -35,6 +39,7 @@ async function checkCallCleanup() {
   assert.equal(cleared.length,0)
   close()
   frame.remove()
+  await Promise.resolve()
   current = member('replacement')
   await jobs.shift()()
   assert.equal(cleared.length,0)
@@ -42,9 +47,21 @@ async function checkCallCleanup() {
   w.document.body.append(frame)
   close()
   frame.remove()
+  await Promise.resolve()
   await jobs.shift()()
   assert.equal(cleared.length,1)
   assert.equal(cleared[0][3],'desktop')
+  await Promise.resolve()
+  jobs.length=0
+  const parent=w.document.createElement('div')
+  w.document.body.append(parent)
+  parent.append(frame)
+  frame.dispatchEvent(new w.Event('load'))
+  parent.remove()
+  await Promise.resolve()
+  assert.equal(jobs.length,1)
+  await jobs.shift()()
+  assert.equal(cleared.length,2)
   console.log('call cleanup passed')
 }
 checkCallCleanup().catch(error=>{console.error(error);process.exitCode=1})
@@ -109,7 +126,7 @@ checkCallCleanup().catch(error=>{console.error(error);process.exitCode=1})
 
 function checkRoomPersona(){
  const store=new Map()
- const window={localStorage:{getItem:key=>store.get(key)??null}}
+ const window={addEventListener:(_,fn)=>window.invalidate=fn,localStorage:{getItem:key=>store.get(key)??null}}
  require('node:vm').runInNewContext(require('fs').readFileSync('persona.js','utf8'),{window})
  const {member}=window.proPersona
  const room={roomId:'!r:x',name:'🟢 💬 Echo （GPT-5.4-mini）',client:{getUserId:()=>'@agent-self:x'},getMxcAvatarUrl:()=> 'mxc://x/room'}
@@ -125,6 +142,7 @@ function checkRoomPersona(){
  assert.equal(member(m,{...room,getMxcAvatarUrl:()=>null}).getMxcAvatarUrl(),null)
  for(const [rules,enabled,expected] of [['@ag?nt:*',true,room.name],['bo*',true,room.name],['agent',false,'Bot'],['',true,'Bot']]){
    store.set('elementPro.roomPersona.v1',JSON.stringify({rules,enabled,simplify:false}))
+   window.invalidate({key:null})
    assert.equal(member(m,room).name,expected)
  }
  console.log('room persona passed')

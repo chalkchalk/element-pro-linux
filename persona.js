@@ -4,18 +4,19 @@
     const defaults = {enabled:true, simplify:true, rules:'agent'}
     const derived = new WeakSet()
     const views = new WeakMap()
-    let client, previous, config, patterns
+    let client, config, patterns
+    window.addEventListener('storage', event=>{
+        if (!event.key || event.key===key) config=undefined
+    })
     function read() {
+        if (config) return config
         let raw = null
         try { raw = window.localStorage.getItem(key) } catch {}
-        if (previous !== raw) {
-            previous = raw
-            let data
-            try { data = JSON.parse(raw) } catch {}
-            config = typeof data?.rules === 'string' && typeof data.enabled === 'boolean' &&
-                typeof data.simplify === 'boolean' ? data : defaults
-            patterns = [...new Set(config.rules.toLowerCase().split('\n').map(x=>x.trim()).filter(Boolean))]
-        }
+        let data
+        try { data = JSON.parse(raw) } catch {}
+        config = typeof data?.rules === 'string' && typeof data.enabled === 'boolean' &&
+            typeof data.simplify === 'boolean' ? data : defaults
+        patterns = [...new Set(config.rules.toLowerCase().split('\n').map(x=>x.trim()).filter(Boolean))]
         return config
     }
     function matches(pattern, value) {
@@ -74,7 +75,7 @@
                 style:{display:'block',width:'96%',marginTop:8},onChange:e=>change({rules:e.target.value})})),
             h('p',null,'默认 agent。忽略大小写，普通文本按包含匹配。使用 * 或 ? 时匹配整个名称。含冒号的账号规则匹配完整 Matrix ID。'),
             h('button',{type:'button',onClick:()=>{
-                try { window.localStorage.setItem(key,JSON.stringify(data));report('已保存。退出托盘并重新启动后，所有窗口生效。') }
+                try { window.localStorage.setItem(key,JSON.stringify(data));config=undefined;report('已保存。退出托盘并重新启动后，所有窗口生效。') }
                 catch {report('保存失败，请检查本地存储。')}
             }},'保存'),h('p',{role:'status'},status))
     }
